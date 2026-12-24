@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0
+
+- Added Linux x86-64 support: `PhoenixReadyLinux.py` (single-file one-click installer with embedded ELF64 engine) and `PhoenixEvalPatchLinux.py` (standalone ELF patcher).
+- ELF64 engine resolves experiment descriptor slots across non-executable sections, RIP-relative `.text` references, and function boundaries from `.eh_frame` FDE/CIE records (PIE and non-PIE).
+- Linux installer discovers `~/.config/discord` plus `/opt/discord`, `/usr/share/discord`, `/usr/lib/discord`, closes Discord through `/proc`, keeps `<binary>.orig`, patches atomically, verifies, updates `.desktop` entries, and launches the client; includes `check`, `restore`, and `help`.
+- Verified in Ubuntu 24.04 (WSL) against ELF64 non-PIE and PIE fixtures: patched evaluator returns `1`, backup and restore hashes match byte-for-byte.
+
 ## v1.1.0
 
 - Added `PhoenixReady.exe`, a one-click installer sharing the `PhoenixEvalPatch.cs` PE engine.

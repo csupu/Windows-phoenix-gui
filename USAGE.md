@@ -1,12 +1,12 @@
 # Usage Guide
 
-Step-by-step instructions for using `PhoenixReady.exe` (one-click) and `PhoenixEvalPatch.exe` (manual) on Windows x64.
+Step-by-step instructions for `PhoenixReady.exe` / `PhoenixEvalPatch.exe` (Windows x64) and `PhoenixReadyLinux.py` / `PhoenixEvalPatchLinux.py` (Linux x86-64).
 
 ---
 
 ## One-click setup (`PhoenixReady.exe`)
 
-The `v1.1.0` release contains a single file: **`PhoenixReady.exe`**. Download it and double-click it, or run:
+Download **`PhoenixReady.exe`** from the [latest release](https://github.com/OxygenTech019/PhoenixEvalPatch/releases/latest) and double-click it, or run:
 
 ```powershell
 .\PhoenixReady.exe
@@ -32,6 +32,44 @@ Other commands:
 ```
 
 Optional flags for custom installs and testing: `--dir <folder>`, `--no-processes`, `--no-distribution`, `--no-shortcut`, `--no-launch`.
+
+---
+
+## One-click setup on Linux (`PhoenixReadyLinux.py`)
+
+Download **`PhoenixReadyLinux.py`** from the [latest release](https://github.com/OxygenTech019/PhoenixEvalPatch/releases/latest). It is a single self-contained Python 3 file; no packages, compiler, or root required.
+
+```bash
+chmod +x PhoenixReadyLinux.py
+./PhoenixReadyLinux.py
+```
+
+It automatically:
+
+1. Finds the newest `phoenix-*` (or `app-*`) ELF binary under `~/.config/discord` (or `/opt/discord`, `/usr/share/discord`, `/usr/lib/discord`, `~/.local/share/discord`).
+2. Closes Discord processes matched through `/proc` and waits until they exit.
+3. Writes a clean `<binary>.orig` if no backup exists.
+4. Applies the evaluator patch in place with an atomic replace and verifies it.
+5. Updates the `Exec=` line in `~/.local/share/applications/discord.desktop` (or `phoenix.desktop`) when present.
+6. Launches the patched binary.
+7. With no arguments, **waits for Enter** before closing.
+
+Other commands:
+
+```bash
+./PhoenixReadyLinux.py check     # read-only status: [unpatched] / [already patched]
+./PhoenixReadyLinux.py restore   # restore <binary>.orig
+./PhoenixReadyLinux.py help      # all options
+```
+
+Optional flags: `--dir <folder>`, `--no-processes`, `--no-shortcut`, `--no-launch`.
+
+Manual ELF patching with `PhoenixEvalPatchLinux.py` (also in the repository):
+
+```bash
+python3 PhoenixEvalPatchLinux.py --check /path/to/Discord
+python3 PhoenixEvalPatchLinux.py /path/to/Discord /path/to/Discord.patched
+```
 
 ---
 
@@ -191,7 +229,12 @@ If step 3 reports no target experiment descriptor, the client introduced new exp
 | `PhoenixReady.exe restore` | Restore `Discord.exe.orig` and switch back to `app` |
 | `PhoenixEvalPatch.exe --check <input.exe>` | Read-only: list descriptors, evaluator RVAs, file offsets, patch state |
 | `PhoenixEvalPatch.exe <input.exe> <output.exe>` | Write patched copy; input and output paths must differ |
-| `build.bat` | Compile both executables from the shared `PhoenixEvalPatch.cs` engine |
+| `PhoenixReadyLinux.py` | Linux one-click detect, close, back up, patch, verify, configure, launch |
+| `PhoenixReadyLinux.py check` | Read-only status of the discovered Linux ELF |
+| `PhoenixReadyLinux.py restore` | Restore `<binary>.orig` |
+| `python3 PhoenixEvalPatchLinux.py --check <input>` | Read-only ELF64 evaluator status (.eh_frame based) |
+| `python3 PhoenixEvalPatchLinux.py <input> <output>` | Write patched ELF copy; input and output paths must differ |
+| `build.bat` | Compile both Windows executables from the shared `PhoenixEvalPatch.cs` engine |
 
 ## Troubleshooting
 

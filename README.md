@@ -1,10 +1,10 @@
 # PhoenixEvalPatch
 
-Windows x64 toolkit for experiment evaluator patching in the Discord Phoenix desktop client. Includes a **one-click installer** (`PhoenixReady.exe`) and a standalone patcher (`PhoenixEvalPatch.exe`).
+Windows x64 and Linux x86-64 toolkit for experiment evaluator patching in the Discord Phoenix desktop client. Includes one-click installers for both platforms (`PhoenixReady.exe` for Windows PE, `PhoenixReadyLinux.py` for Linux ELF) and a standalone Windows patcher (`PhoenixEvalPatch.exe`).
 
-It scans `.rdata` for experiment descriptor slices, resolves the corresponding code references in `.text`, maps each reference to its function boundary through `.pdata` (including chained x64 unwind entries), and rewrites the evaluator entry point to `B0 01 C3` (`mov al, 1; ret`), returning `Some(true)` for the Rust enum result.
+It scans read-only data for experiment descriptor slices, resolves the corresponding RIP-relative code references in `.text`, maps each reference to its function boundary through `.pdata` on Windows (including chained x64 unwind entries) or `.eh_frame` FDE records on Linux, and rewrites the evaluator entry point to `B0 01 C3` (`mov al, 1; ret`), returning `Some(true)` for the Rust enum result.
 
-Verified against `phoenix-2.0.102170`. Target experiment identifiers are listed in `TargetExperiments` in `PhoenixEvalPatch.cs`.
+Verified against `phoenix-2.0.102170` (PE) and ELF64/x86-64 test binaries (non-PIE and PIE). Target experiment identifiers are listed in `TargetExperiments` in `PhoenixEvalPatch.cs`, `PhoenixEvalPatchLinux.py`, and `PhoenixReadyLinux.py`.
 
 Based on the PE/x64 host logic from [Vendicated/DiscordPhoenixPatcher](https://github.com/Vendicated/DiscordPhoenixPatcher) (ISC); see [LICENSE](LICENSE).
 
@@ -20,6 +20,7 @@ Based on the PE/x64 host logic from [Vendicated/DiscordPhoenixPatcher](https://g
 - **Zero external dependencies** — single C# source file (C# 5 syntax), built with the `csc.exe` already present on Windows; no Node.js, SDK, or third-party packages.
 - **Safe replacement flow** — reads input into memory and writes a separate output file; refuses identical input/output paths.
 - **One-click installer (`PhoenixReady.exe`)** — detects the newest `phoenix-*` folder, closes all Discord processes, keeps a clean `Discord.exe.orig`, patches in place, verifies the result, sets `distribution = "phoenix"`, points the desktop shortcut at the patched binary, and launches it. Includes `check` and `restore` commands.
+- **Linux one-click installer (`PhoenixReadyLinux.py`)** — single self-contained Python 3 file with the ELF64 engine built in; discovers `~/.config/discord` (or `/opt/discord`, `/usr/share/discord`, `/usr/lib/discord`), closes Discord via `/proc`, keeps `<binary>.orig`, patches atomically, verifies, updates `~/.local/share/applications/*.desktop`, and launches it. Includes `check` and `restore`.
 
 ---
 
@@ -29,7 +30,7 @@ New here? Follow the [Usage Guide](USAGE.md) for complete step-by-step instructi
 
 ### One-click setup (recommended)
 
-The `v1.1.0` release contains a single file: **`PhoenixReady.exe`**. Download it and double-click it (or run `.\PhoenixReady.exe` in PowerShell).
+The `v1.2.0` release ships one installer per platform: **`PhoenixReady.exe`** (Windows) and **`PhoenixReadyLinux.py`** (Linux). On Windows, download `PhoenixReady.exe` and double-click it (or run `.\PhoenixReady.exe` in PowerShell).
 
 What happens when you run it:
 
@@ -45,9 +46,26 @@ What happens when you run it:
 .\PhoenixReady.exe help      # all options
 ```
 
-### Manual patching (`PhoenixEvalPatch.exe`)
+### One-click setup on Linux (`PhoenixReadyLinux.py`)
 
-Build `PhoenixEvalPatch.exe` with `build.bat`; the `v1.1.0` release ships `PhoenixReady.exe` only.
+Download `PhoenixReadyLinux.py` and run it with Python 3 (no packages needed):
+
+```bash
+chmod +x PhoenixReadyLinux.py
+./PhoenixReadyLinux.py
+```
+
+It finds the newest `phoenix-*` (or `app-*`) ELF under `~/.config/discord`, or in `/opt/discord`, `/usr/share/discord`, `/usr/lib/discord`; closes Discord processes; writes `<binary>.orig`; patches and verifies both evaluator bytes; updates the `.desktop` entry; and launches the client. With no arguments it waits for Enter before closing.
+
+```bash
+./PhoenixReadyLinux.py check     # read-only status
+./PhoenixReadyLinux.py restore   # restore <binary>.orig
+./PhoenixReadyLinux.py help      # all options
+```
+
+### Manual patching (`PhoenixEvalPatch.exe`, `PhoenixEvalPatchLinux.py`)
+
+Build `PhoenixEvalPatch.exe` with `build.bat`; `PhoenixEvalPatchLinux.py` runs directly under Python 3.
 
 ```powershell
 $ph = "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170"
@@ -69,8 +87,11 @@ Output: `PhoenixEvalPatch.exe` and `PhoenixReady.exe` in the same directory (bot
 
 ```
 PhoenixReady.exe [install|restore|check] [--dir <folder>] [--no-processes] [--no-distribution] [--no-shortcut] [--no-launch]
+PhoenixReadyLinux.py [install|restore|check] [--dir <folder>] [--no-processes] [--no-shortcut] [--no-launch]
 PhoenixEvalPatch.exe <input.exe> <output.exe>
 PhoenixEvalPatch.exe --check <input.exe>
+python3 PhoenixEvalPatchLinux.py <input> <output>
+python3 PhoenixEvalPatchLinux.py --check <input>
 ```
 
 Locate the installed client folder:
