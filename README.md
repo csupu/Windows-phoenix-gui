@@ -29,13 +29,15 @@ New here? Follow the [Usage Guide](USAGE.md) for complete step-by-step instructi
 
 ### One-click setup (recommended)
 
-Download `PhoenixReady.exe` from [Releases](../../releases) and run it:
+The `v1.1.0` release contains a single file: **`PhoenixReady.exe`**. Download it and double-click it (or run `.\PhoenixReady.exe` in PowerShell).
 
-```powershell
-.\PhoenixReady.exe
-```
+What happens when you run it:
 
-That single command does everything: finds the latest `phoenix-*` folder, closes all Discord processes, writes `Discord.exe.orig` if missing, applies and verifies the patch, sets `distribution = "phoenix"`, repoints the desktop shortcut, and starts the client.
+1. It locates the newest `phoenix-*` folder under `%LOCALAPPDATA%\Discord` and opens its `Discord.exe`.
+2. **Discord can be running in the background** — the tool detects every Discord process (including the background/tray client and the crash handler), closes them, and waits until the file handle is released before touching `Discord.exe`. If another process still holds the file, close Discord from the tray and run it again.
+3. It writes a clean `Discord.exe.orig` backup, applies the patch, and verifies both evaluators.
+4. It sets `distribution = "phoenix"`, points the desktop shortcut at the patched binary, and starts Phoenix.
+5. When double-clicked, the window **waits for Enter** before closing so you can read every step.
 
 ```powershell
 .\PhoenixReady.exe check     # read-only status report
@@ -45,7 +47,7 @@ That single command does everything: finds the latest `phoenix-*` folder, closes
 
 ### Manual patching (`PhoenixEvalPatch.exe`)
 
-Download `PhoenixEvalPatch.exe` from [Releases](../../releases), or build both tools from source below.
+Build `PhoenixEvalPatch.exe` with `build.bat` (or grab it from the `v1.0.0` release); the `v1.1.0` release ships `PhoenixReady.exe` only.
 
 ```powershell
 $ph = "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170"

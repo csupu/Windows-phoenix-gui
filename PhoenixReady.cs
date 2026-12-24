@@ -208,6 +208,7 @@ internal static class PhoenixReady {
             Console.WriteLine("  --no-launch         Do not start the client after install.");
             return 0;
         }
+        int result;
         try {
             string folder = explicitDir ?? LatestFolder(DiscordRoot(), "phoenix");
             if (folder == null) throw new InvalidDataException("No phoenix-* folder found under " + DiscordRoot());
@@ -215,10 +216,16 @@ internal static class PhoenixReady {
             if (command == "check") Check(folder);
             else if (command == "restore") Restore(folder, stopProcs, changeDist, changeShortcut);
             else Install(folder, stopProcs, changeDist, changeShortcut, launch);
-            return 0;
+            result = 0;
         } catch (Exception e) {
             Console.Error.WriteLine("ERROR: " + e.Message);
-            return 2;
+            result = 2;
         }
+        if (args.Length == 0) {
+            Console.WriteLine();
+            Console.WriteLine("Press Enter to close this window...");
+            Console.ReadLine();
+        }
+        return result;
     }
 }

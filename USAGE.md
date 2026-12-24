@@ -6,7 +6,7 @@ Step-by-step instructions for using `PhoenixReady.exe` (one-click) and `PhoenixE
 
 ## One-click setup (`PhoenixReady.exe`)
 
-Download `PhoenixReady.exe` from [Releases](https://github.com/OxygenTech019/PhoenixEvalPatch/releases/latest) and double-click it, or run:
+The `v1.1.0` release contains a single file: **`PhoenixReady.exe`**. Download it and double-click it, or run:
 
 ```powershell
 .\PhoenixReady.exe
@@ -14,13 +14,14 @@ Download `PhoenixReady.exe` from [Releases](https://github.com/OxygenTech019/Pho
 
 It automatically:
 
-1. Finds the newest `phoenix-*` folder under `%LOCALAPPDATA%\Discord`.
-2. Closes every Discord process under that folder (including the crash handler).
-3. Writes `Discord.exe.orig` if no backup exists.
+1. Finds the newest `phoenix-*` folder under `%LOCALAPPDATA%\Discord` and opens its `Discord.exe`.
+2. **Discord may be running in the background** — the tool detects all Discord processes (background/tray client and crash handler), closes them, and waits for the file lock to clear before writing. If the file is still locked, exit Discord from the tray and run it again.
+3. Writes a clean `Discord.exe.orig` if no backup exists.
 4. Applies the evaluator patch in place and verifies both patches.
 5. Sets `distribution = "phoenix"` in `launcher_settings.toml`.
 6. Points the desktop shortcut directly at the patched `Discord.exe`.
 7. Launches the client.
+8. When double-clicked, **waits for Enter** before closing the window so you can read the output.
 
 Other commands:
 
