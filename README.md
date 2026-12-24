@@ -1,6 +1,6 @@
 # PhoenixEvalPatch
 
-A small Windows x64 PE patcher for experiment evaluator functions in the Discord Phoenix desktop client.
+Windows x64 toolkit for experiment evaluator patching in the Discord Phoenix desktop client. Includes a **one-click installer** (`PhoenixReady.exe`) and a standalone patcher (`PhoenixEvalPatch.exe`).
 
 It scans `.rdata` for experiment descriptor slices, resolves the corresponding code references in `.text`, maps each reference to its function boundary through `.pdata` (including chained x64 unwind entries), and rewrites the evaluator entry point to `B0 01 C3` (`mov al, 1; ret`), returning `Some(true)` for the Rust enum result.
 
@@ -19,16 +19,33 @@ Based on the PE/x64 host logic from [Vendicated/DiscordPhoenixPatcher](https://g
 - **Deterministic output** — only the target three-byte sequences change; patched output is byte-for-byte reproducible and hash-verifiable.
 - **Zero external dependencies** — single C# source file (C# 5 syntax), built with the `csc.exe` already present on Windows; no Node.js, SDK, or third-party packages.
 - **Safe replacement flow** — reads input into memory and writes a separate output file; refuses identical input/output paths.
+- **One-click installer (`PhoenixReady.exe`)** — detects the newest `phoenix-*` folder, closes all Discord processes, keeps a clean `Discord.exe.orig`, patches in place, verifies the result, sets `distribution = "phoenix"`, points the desktop shortcut at the patched binary, and launches it. Includes `check` and `restore` commands.
 
 ---
 
 ## How to use
 
-New here? Follow the [Usage Guide](USAGE.md) for complete step-by-step instructions: finding the version folder, inspecting the binary, generating the patched copy, closing Discord processes, replacing `Discord.exe`, verifying, and restoring the original.
+New here? Follow the [Usage Guide](USAGE.md) for complete step-by-step instructions: one-click setup, manual patching, version detection, verification, and restoring the original.
 
-### Quick start (prebuilt binary)
+### One-click setup (recommended)
 
-Download `PhoenixEvalPatch.exe` from [Releases](../../releases), or build from source below.
+Download `PhoenixReady.exe` from [Releases](../../releases) and run it:
+
+```powershell
+.\PhoenixReady.exe
+```
+
+That single command does everything: finds the latest `phoenix-*` folder, closes all Discord processes, writes `Discord.exe.orig` if missing, applies and verifies the patch, sets `distribution = "phoenix"`, repoints the desktop shortcut, and starts the client.
+
+```powershell
+.\PhoenixReady.exe check     # read-only status report
+.\PhoenixReady.exe restore   # restore Discord.exe.orig and switch back to app
+.\PhoenixReady.exe help      # all options
+```
+
+### Manual patching (`PhoenixEvalPatch.exe`)
+
+Download `PhoenixEvalPatch.exe` from [Releases](../../releases), or build both tools from source below.
 
 ```powershell
 $ph = "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170"
@@ -44,11 +61,12 @@ Requirements: Windows x64 with `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\cs
 build.bat
 ```
 
-Output: `PhoenixEvalPatch.exe` in the same directory.
+Output: `PhoenixEvalPatch.exe` and `PhoenixReady.exe` in the same directory (both share `PhoenixEvalPatch.cs` as the PE engine).
 
 ## Usage
 
 ```
+PhoenixReady.exe [install|restore|check] [--dir <folder>] [--no-processes] [--no-distribution] [--no-shortcut] [--no-launch]
 PhoenixEvalPatch.exe <input.exe> <output.exe>
 PhoenixEvalPatch.exe --check <input.exe>
 ```

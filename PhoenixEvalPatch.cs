@@ -244,6 +244,24 @@ internal static class PhoenixEvalPatch {
         return evaluators;
     }
 
+    internal static byte[] PatchBytes(byte[] input, bool writePatches, out int count) {
+        Image img = Parse((byte[])input.Clone());
+        SortedSet<uint> evaluators = FindEvaluators(img);
+        count = 0;
+        foreach (uint rva in evaluators) {
+            int off = img.RvaToFileOffset(rva);
+            bool patched = img.File[off] == ReturnTrue[0] && img.File[off + 1] == ReturnTrue[1] &&
+                           img.File[off + 2] == ReturnTrue[2];
+            Console.WriteLine("  evaluator RVA 0x" + rva.ToString("X") + " file 0x" + off.ToString("X") +
+                              (patched ? " [already patched]" : " [unpatched]"));
+            if (!patched) {
+                count++;
+                if (writePatches) Array.Copy(ReturnTrue, 0, img.File, off, ReturnTrue.Length);
+            }
+        }
+        return img.File;
+    }
+
     private static int Main(string[] args) {
         if (args.Length < 2 || args[0] != "--check" && args.Length != 2) {
             Console.WriteLine("PhoenixEvalPatch - PE/x64 experiment evaluator patcher");
@@ -255,25 +273,16 @@ internal static class PhoenixEvalPatch {
         try {
             bool check = args[0] == "--check";
             string inPath = check ? args[1] : args[0];
-            Image img = Parse(File.ReadAllBytes(inPath));
-            Console.WriteLine("Image: " + inPath + " (x64 PE, ImageBase 0x" + img.ImageBase.ToString("X") + ")");
-            SortedSet<uint> evaluators = FindEvaluators(img);
-            foreach (uint rva in evaluators) {
-                int off = img.RvaToFileOffset(rva);
-                bool patched = img.File[off] == ReturnTrue[0] && img.File[off + 1] == ReturnTrue[1] &&
-                               img.File[off + 2] == ReturnTrue[2];
-                Console.WriteLine("  evaluator RVA 0x" + rva.ToString("X") + " file 0x" + off.ToString("X") +
-                                  (patched ? " [already patched]" : " [unpatched]"));
-                if (!check) Array.Copy(ReturnTrue, 0, img.File, off, ReturnTrue.Length);
-            }
+            int count;
+            byte[] result = PatchBytes(File.ReadAllBytes(inPath), !check, out count);
             if (check) return 0;
             string outPath = args[1];
             if (string.Equals(Path.GetFullPath(inPath), Path.GetFullPath(outPath), StringComparison.OrdinalIgnoreCase)) {
                 Console.Error.WriteLine("Input and output must be different paths.");
                 return 1;
             }
-            File.WriteAllBytes(outPath, img.File);
-            Console.WriteLine("Wrote patched image (" + evaluators.Count + " patch(es)): " + outPath);
+            File.WriteAllBytes(outPath, result);
+            Console.WriteLine("Wrote patched image (" + count + " patch(es)): " + outPath);
             return 0;
         } catch (Exception e) {
             Console.Error.WriteLine("ERROR: " + e.Message);

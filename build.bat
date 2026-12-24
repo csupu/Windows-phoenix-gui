@@ -7,4 +7,6 @@ if not exist "%CSC%" (
 )
 "%CSC%" /nologo /optimize+ /warn:4 /out:"%~dp0PhoenixEvalPatch.exe" "%~dp0PhoenixEvalPatch.cs"
 if errorlevel 1 exit /b 1
-echo Built PhoenixEvalPatch.exe
+"%CSC%" /nologo /optimize+ /warn:4 /main:PhoenixReady /out:"%~dp0PhoenixReady.exe" "%~dp0PhoenixReady.cs" "%~dp0PhoenixEvalPatch.cs"
+if errorlevel 1 exit /b 1
+echo Built PhoenixEvalPatch.exe and PhoenixReady.exe

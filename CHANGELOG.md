@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0
+
+- Added `PhoenixReady.exe`, a one-click installer sharing the `PhoenixEvalPatch.cs` PE engine.
+- Auto-detects the newest `phoenix-*` version folder, closes all Discord processes, keeps a clean `Discord.exe.orig`, patches in place, verifies the result, sets `distribution = "phoenix"`, repoints the desktop shortcut, and launches the client.
+- Added `check` and `restore` commands plus `--dir`, `--no-processes`, `--no-distribution`, `--no-shortcut`, `--no-launch` options.
+- `build.bat` now produces both `PhoenixEvalPatch.exe` and `PhoenixReady.exe`.
+
 ## v1.0.0
 
 - Initial Windows x64 release.

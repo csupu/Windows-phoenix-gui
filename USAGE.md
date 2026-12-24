@@ -1,8 +1,40 @@
 # Usage Guide
 
-Step-by-step instructions for using `PhoenixEvalPatch.exe` on Windows x64.
+Step-by-step instructions for using `PhoenixReady.exe` (one-click) and `PhoenixEvalPatch.exe` (manual) on Windows x64.
 
 ---
+
+## One-click setup (`PhoenixReady.exe`)
+
+Download `PhoenixReady.exe` from [Releases](https://github.com/OxygenTech019/PhoenixEvalPatch/releases/latest) and double-click it, or run:
+
+```powershell
+.\PhoenixReady.exe
+```
+
+It automatically:
+
+1. Finds the newest `phoenix-*` folder under `%LOCALAPPDATA%\Discord`.
+2. Closes every Discord process under that folder (including the crash handler).
+3. Writes `Discord.exe.orig` if no backup exists.
+4. Applies the evaluator patch in place and verifies both patches.
+5. Sets `distribution = "phoenix"` in `launcher_settings.toml`.
+6. Points the desktop shortcut directly at the patched `Discord.exe`.
+7. Launches the client.
+
+Other commands:
+
+```powershell
+.\PhoenixReady.exe check     # read-only status: [unpatched] / [already patched]
+.\PhoenixReady.exe restore   # restore Discord.exe.orig and switch back to app
+.\PhoenixReady.exe help      # all options
+```
+
+Optional flags for custom installs and testing: `--dir <folder>`, `--no-processes`, `--no-distribution`, `--no-shortcut`, `--no-launch`.
+
+---
+
+## Manual patching (`PhoenixEvalPatch.exe`)
 
 ## 1. Get the tool
 
@@ -153,9 +185,12 @@ If step 3 reports no target experiment descriptor, the client introduced new exp
 
 | Command | Purpose |
 |---|---|
+| `PhoenixReady.exe` | One-click detect, close, back up, patch, verify, configure, launch |
+| `PhoenixReady.exe check` | Read-only status of the newest `phoenix-*` install |
+| `PhoenixReady.exe restore` | Restore `Discord.exe.orig` and switch back to `app` |
 | `PhoenixEvalPatch.exe --check <input.exe>` | Read-only: list descriptors, evaluator RVAs, file offsets, patch state |
 | `PhoenixEvalPatch.exe <input.exe> <output.exe>` | Write patched copy; input and output paths must differ |
-| `build.bat` | Compile `PhoenixEvalPatch.exe` from `PhoenixEvalPatch.cs` |
+| `build.bat` | Compile both executables from the shared `PhoenixEvalPatch.cs` engine |
 
 ## Troubleshooting
 
