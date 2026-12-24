@@ -1,0 +1,5 @@
+*.exe
+*.orig
+*.dll
+*.pdb
+*.zip
