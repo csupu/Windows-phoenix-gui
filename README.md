@@ -46,6 +46,10 @@ What happens when you run it:
 .\PhoenixReady.exe help      # all options
 ```
 
+### Windows app with a window (`PhoenixReadyApp.exe`)
+
+An optional alternative to the console installer: install and restore buttons, automatic re-patching after Discord updates, self-updates from this repository's releases, and problem reports that are only sent if you choose to. See [windows-app/README.md](windows-app/README.md).
+
 ### One-click setup on Linux (`PhoenixReadyLinux.py`)
 
 Download `PhoenixReadyLinux.py` and run it with Python 3 (no packages needed):

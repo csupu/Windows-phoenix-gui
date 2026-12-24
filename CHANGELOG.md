@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.0
+
+- Added `PhoenixReadyApp.exe` (source in `windows-app/`), a Windows installer window with a self-updater, automatic re-patching after Discord updates, and problem reports. The existing tools are unchanged.
+
 ## v1.2.0
 
 - Added Linux x86-64 support: `PhoenixReadyLinux.py` (single-file one-click installer with embedded ELF64 engine) and `PhoenixEvalPatchLinux.py` (standalone ELF patcher).
