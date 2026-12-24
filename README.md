@@ -47,7 +47,7 @@ What happens when you run it:
 
 ### Manual patching (`PhoenixEvalPatch.exe`)
 
-Build `PhoenixEvalPatch.exe` with `build.bat` (or grab it from the `v1.0.0` release); the `v1.1.0` release ships `PhoenixReady.exe` only.
+Build `PhoenixEvalPatch.exe` with `build.bat`; the `v1.1.0` release ships `PhoenixReady.exe` only.
 
 ```powershell
 $ph = "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170"
