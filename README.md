@@ -22,7 +22,11 @@ Based on the PE/x64 host logic from [Vendicated/DiscordPhoenixPatcher](https://g
 
 ---
 
-## Quick start (prebuilt binary)
+## How to use
+
+New here? Follow the [Usage Guide](USAGE.md) for complete step-by-step instructions: finding the version folder, inspecting the binary, generating the patched copy, closing Discord processes, replacing `Discord.exe`, verifying, and restoring the original.
+
+### Quick start (prebuilt binary)
 
 Download `PhoenixEvalPatch.exe` from [Releases](../../releases), or build from source below.
 

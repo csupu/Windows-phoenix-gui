@@ -1,0 +1,167 @@
+# Usage Guide
+
+Step-by-step instructions for using `PhoenixEvalPatch.exe` on Windows x64.
+
+---
+
+## 1. Get the tool
+
+Either download `PhoenixEvalPatch.exe` from [Releases](https://github.com/OxygenTech019/PhoenixEvalPatch/releases/latest), or build it from source:
+
+```bat
+build.bat
+```
+
+No installation, no dependencies, no admin rights required. Keep `PhoenixEvalPatch.exe` anywhere you like (for example `C:\Tools\`).
+
+---
+
+## 2. Find your client version folder
+
+The patcher operates on the `Discord.exe` inside the Phoenix version folder, not on the launcher at `%LOCALAPPDATA%\Discord\Discord.exe`.
+
+Open PowerShell and list the version folders:
+
+```powershell
+Get-ChildItem "$env:LOCALAPPDATA\Discord" -Directory -Filter 'phoenix-*' | Select-Object Name, LastWriteTime
+```
+
+Pick the newest folder. Example: `C:\Users\You\AppData\Local\Discord\phoenix-2.0.102170`.
+
+Store it in a variable so the rest of the commands are short:
+
+```powershell
+$ph = "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170"
+```
+
+---
+
+## 3. Inspect the binary (read-only)
+
+Before changing anything, check which evaluators exist and whether the binary is already patched:
+
+```powershell
+.\PhoenixEvalPatch.exe --check "$ph\Discord.exe"
+```
+
+Unpatched output:
+
+```text
+Image: C:\Users\You\AppData\Local\Discord\phoenix-2.0.102170\Discord.exe (x64 PE, ImageBase 0x140000000)
+  2026-11-phoenix-app-access: 3 slot(s)
+  2026-12-phoenix-app-access-desktop: 3 slot(s)
+  evaluator RVA 0x10863261 file 0x10862661 [unpatched]
+  evaluator RVA 0x108CB75C file 0x108CAB5C [unpatched]
+```
+
+Already patched output shows `[already patched]` on each line — stop here, no further action needed.
+
+If you get `ERROR: No target experiment descriptor found in this binary`, the installed client uses different experiment identifiers. See [Updating for a new client version](#6-updating-for-a-new-client-version).
+
+---
+
+## 4. Generate the patched file
+
+Write the patched image to a **different** path. The input file is never modified:
+
+```powershell
+.\PhoenixEvalPatch.exe "$ph\Discord.exe" "$env:TEMP\Discord_patched.exe"
+```
+
+Output:
+
+```text
+Wrote patched image (2 patch(es)): C:\Users\You\AppData\Local\Temp\Discord_patched.exe
+```
+
+Exit codes: `0` success, `1` usage / path error, `2` PE parse or patch error.
+
+---
+
+## 5. Install the patched binary
+
+### 5.1 Close every Discord process
+
+The crash handler holds an open handle to `Discord.exe` and will block the file copy even after the main window closes. Kill all processes under the Discord folder:
+
+```powershell
+Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$env:LOCALAPPDATA\Discord") } | Stop-Process -Force
+Start-Sleep -Seconds 3
+```
+
+If the copy still fails with `The process cannot access the file ... because it is being used by another process`, another process (often a PowerShell session that read the file) holds the handle. Identify it with Restart Manager or reboot and perform the copy before opening Discord.
+
+### 5.2 Back up and replace
+
+```powershell
+Copy-Item "$ph\Discord.exe" "$ph\Discord.exe.orig" -Force
+Copy-Item "$env:TEMP\Discord_patched.exe" "$ph\Discord.exe" -Force
+```
+
+### 5.3 Verify the patch
+
+```powershell
+.\PhoenixEvalPatch.exe --check "$ph\Discord.exe"
+```
+
+Both evaluator lines must say `[already patched]`.
+
+### 5.4 Start the client directly
+
+```powershell
+Start-Process "$ph\Discord.exe"
+```
+
+Starting through the launcher (`%LOCALAPPDATA%\Discord\Discord.exe`) can restore the original binary during its update check. To avoid that, point the desktop shortcut directly at the patched file:
+
+```powershell
+$lnk = "$env:USERPROFILE\Desktop\Discord.lnk"
+$sh = New-Object -ComObject WScript.Shell
+$s = $sh.CreateShortcut($lnk)
+$s.TargetPath = "$ph\Discord.exe"
+$s.WorkingDirectory = $ph
+$s.Arguments = ''
+$s.Save()
+```
+
+To restore the original installation later:
+
+```powershell
+Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$env:LOCALAPPDATA\Discord") } | Stop-Process -Force
+Start-Sleep -Seconds 3
+Copy-Item "$ph\Discord.exe.orig" "$ph\Discord.exe" -Force
+```
+
+Keep the original shortcut target (`C:\Users\You\AppData\Local\Discord\Discord.exe` with arguments `--processStart Discord.exe`) if you want to return to the launcher-managed install.
+
+---
+
+## 6. Updating for a new client version
+
+Client updates create a new `phoenix-<version>` folder with an unpatched `Discord.exe`. Run steps 2–5 against the new folder.
+
+If step 3 reports no target experiment descriptor, the client introduced new experiment identifiers:
+
+1. Open `PhoenixEvalPatch.cs` and find `TargetExperiments`.
+2. Add the new identifier string next to the existing ones.
+3. Rebuild with `build.bat`.
+4. Repeat steps 3–5.
+
+---
+
+## Command reference
+
+| Command | Purpose |
+|---|---|
+| `PhoenixEvalPatch.exe --check <input.exe>` | Read-only: list descriptors, evaluator RVAs, file offsets, patch state |
+| `PhoenixEvalPatch.exe <input.exe> <output.exe>` | Write patched copy; input and output paths must differ |
+| `build.bat` | Compile `PhoenixEvalPatch.exe` from `PhoenixEvalPatch.cs` |
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `process cannot access the file` | Discord, crash handler, or another process holds `Discord.exe` | Kill all processes under `%LOCALAPPDATA%\Discord`; check handles with Restart Manager; retry |
+| `No target experiment descriptor found` | Unsupported client version or changed experiment names | Add new identifiers to `TargetExperiments`, rebuild |
+| Patch disappears after restart | Launcher or updater restored the original binary | Start `$ph\Discord.exe` directly or repoint the desktop shortcut |
+| `Input and output must be different paths` | Same path passed for both arguments | Pass a separate output path, then copy it into place after closing Discord |
