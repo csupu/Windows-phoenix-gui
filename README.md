@@ -10,12 +10,31 @@ Based on the PE/x64 host logic from [Vendicated/DiscordPhoenixPatcher](https://g
 
 ---
 
-## Requirements
+## Features
 
-- Windows x64
-- Built-in .NET Framework C# compiler: `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe` (no Node.js or .NET SDK needed)
+- **Descriptor discovery** — finds experiment name slices in `.rdata`, walks inline slice precursors, and follows one level of pointer-table indirection across all non-executable sections.
+- **Accurate function boundaries** — resolves RIP-relative `mov`/`lea` references in `.text` and maps them through `.pdata` with chained x64 unwind record support.
+- **Multi-experiment support** — patches every matching evaluator; add new identifiers to `TargetExperiments` as client builds change.
+- **Inspection mode** — `--check` reports each evaluator RVA, file offset, and whether the image is patched, without writing anything.
+- **Deterministic output** — only the target three-byte sequences change; patched output is byte-for-byte reproducible and hash-verifiable.
+- **Zero external dependencies** — single C# source file (C# 5 syntax), built with the `csc.exe` already present on Windows; no Node.js, SDK, or third-party packages.
+- **Safe replacement flow** — reads input into memory and writes a separate output file; refuses identical input/output paths.
 
-## Build
+---
+
+## Quick start (prebuilt binary)
+
+Download `PhoenixEvalPatch.exe` from [Releases](../../releases), or build from source below.
+
+```powershell
+$ph = "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170"
+.\PhoenixEvalPatch.exe --check "$ph\Discord.exe"
+.\PhoenixEvalPatch.exe "$ph\Discord.exe" "$env:TEMP\Discord_patched.exe"
+```
+
+## Build from source
+
+Requirements: Windows x64 with `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe` (no Node.js or .NET SDK needed).
 
 ```bat
 build.bat
@@ -25,25 +44,18 @@ Output: `PhoenixEvalPatch.exe` in the same directory.
 
 ## Usage
 
+```
+PhoenixEvalPatch.exe <input.exe> <output.exe>
+PhoenixEvalPatch.exe --check <input.exe>
+```
+
 Locate the installed client folder:
 
 ```powershell
 Get-ChildItem "$env:LOCALAPPDATA\Discord" -Directory -Filter 'phoenix-*'
 ```
 
-Inspect a binary without modifying it:
-
-```powershell
-.\PhoenixEvalPatch.exe --check "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170\Discord.exe"
-```
-
-Write a patched copy to a separate path:
-
-```powershell
-.\PhoenixEvalPatch.exe "$env:LOCALAPPDATA\Discord\phoenix-2.0.102170\Discord.exe" "$env:TEMP\Discord_patched.exe"
-```
-
-Expected output:
+Expected output on an unpatched `2.0.102170` binary:
 
 ```text
 Image: ...\phoenix-2.0.102170\Discord.exe (x64 PE, ImageBase 0x140000000)
@@ -54,7 +66,7 @@ Image: ...\phoenix-2.0.102170\Discord.exe (x64 PE, ImageBase 0x140000000)
 Wrote patched image (2 patch(es)): ...\Discord_patched.exe
 ```
 
-`--check` reports `[already patched]` once the three bytes are in place.
+`--check` reports `[already patched]` once the three bytes are in place. Exit codes: `0` success, `1` usage or path error, `2` PE parse or patch error.
 
 ## Replacing the binary
 
@@ -83,4 +95,4 @@ Copy-Item "$env:TEMP\Discord_patched.exe" "$ph\Discord.exe" -Force
 
 ## After a client update
 
-Client updates replace `Discord.exe` with an unpatched copy. Re-run the build and replacement steps against the new version folder. If a new experiment identifier is introduced, add it to `TargetExperiments` and rebuild.
+Client updates replace `Discord.exe` with an unpatched copy. Re-run the patch against the new version folder. If a new experiment identifier is introduced, add it to `TargetExperiments` and rebuild. See [CHANGELOG.md](CHANGELOG.md) and [Releases](../../releases) for version history.
