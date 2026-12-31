@@ -32,8 +32,10 @@ internal static class Installer {
             Log.Write("Target: " + target);
             Discord.Close();
             Discord.Patch(target);
-            Discord.SetDistribution("phoenix");
-            Discord.PointShortcutsAt(target);
+            bool vencord = Discord.HasVencord();
+            State.Update(s => s.Vencord = vencord);
+            if (vencord) Log.Write("Vencord found. It stays in regular Discord, and Phoenix gets its own shortcuts.");
+            Discord.Connect(target, vencord);
             Register();
             if (launch) Discord.Launch(target);
             return true;
@@ -44,7 +46,12 @@ internal static class Installer {
     internal static int Repatch(string folder) {
         return Exclusive<int>(() => {
             int count = Discord.Patch(folder);
-            Discord.PointShortcutsAt(folder);
+            if (State.Load().Vencord || Discord.HasVencord()) {
+                State.Update(s => s.Vencord = true);
+                Discord.Connect(folder, true);
+            } else {
+                Discord.PointShortcutsAt(folder);
+            }
             return count;
         });
     }
@@ -61,6 +68,8 @@ internal static class Installer {
             string previous = State.Load().PreviousDistribution;
             Discord.SetDistribution(string.IsNullOrEmpty(previous) ? "app" : previous);
             Discord.RestoreShortcuts();
+            Discord.RemovePhoenixShortcuts();
+            State.Update(s => s.Vencord = false);
             if (launch) {
                 string launcher = Path.Combine(App.DiscordRoot, "Discord.exe");
                 if (File.Exists(launcher)) Process.Start(launcher);

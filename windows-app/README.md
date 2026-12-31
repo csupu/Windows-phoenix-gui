@@ -20,6 +20,16 @@ Discord crashes are read from the Windows Application log. Discord's own crash h
 
 Commands: `install`, `restore`, `check`, `uninstall`, with `--dir <folder>` and `--no-launch`.
 
+## With Vencord
+
+Vencord [does not support Phoenix](https://github.com/Vendicated/Vencord/issues/4890): it modifies regular Discord's JavaScript, and Phoenix has none. If the installer finds Vencord in regular Discord, it keeps both usable:
+
+- The usual Discord shortcuts and launcher still open regular Discord with Vencord.
+- Phoenix gets its own **Discord Phoenix** shortcuts.
+- The window has a button for each. Using it closes the other client first.
+
+If you add or remove Vencord later, press **Restore original** and then **Install** again.
+
 ## Build
 
 Run `build.bat`. It uses the C# compiler that ships with Windows, runs the tests, and writes `dist\PhoenixReadyApp.exe`.

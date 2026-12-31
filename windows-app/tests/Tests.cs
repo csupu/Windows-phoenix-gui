@@ -155,6 +155,51 @@ internal static class Tests {
               "distribution = \"phoenix\"\na = 1\n[t]\ndistribution = \"x\"\n" && prev == null);
     }
 
+    private static void Vencord() {
+        string root = App.DiscordRoot, phoenix = Discord.LatestFolder("phoenix"), prev;
+        string toml = Path.Combine(root, "launcher_settings.toml"), resources = Path.Combine(root, "app-1.0.10", "resources");
+        Directory.CreateDirectory(Path.Combine(root, "app-1.0.9", "resources"));
+        Directory.CreateDirectory(resources);
+        File.WriteAllText(Path.Combine(root, "app-1.0.9", "Discord.exe"), "");
+        File.WriteAllText(Path.Combine(root, "app-1.0.10", "Discord.exe"), "");
+        File.WriteAllText(Path.Combine(root, "app-1.0.9", "resources", "_app.asar"), "");
+        File.WriteAllText(Path.Combine(resources, "app.asar"), "");
+        Check("regular Discord without Vencord", !Discord.HasVencord());
+        File.WriteAllText(Path.Combine(resources, "_app.asar"), "");
+        Check("Vencord detected", Discord.HasVencord());
+
+        File.WriteAllText(toml, "x = 1\n");
+        Discord.SelectRegular();
+        Check("launcher settings left alone when Phoenix is not selected", File.ReadAllText(toml) == "x = 1\n");
+        File.WriteAllText(toml, "distribution = \"phoenix\"\nx = 1\n");
+        Discord.SelectRegular();
+        Check("launcher returned to regular Discord", File.ReadAllText(toml) == "distribution = \"app\"\nx = 1\n");
+
+        if (Environment.OSVersion.Platform != PlatformID.Win32NT) { Console.WriteLine("Shortcut tests need Windows, skipped."); return; }
+        string desktop = Path.Combine(App.DesktopDir, "Discord.lnk"), own = Path.Combine(App.DesktopDir, "Discord Phoenix.lnk");
+        string launcher = Path.Combine(root, "Discord.exe"), target = Path.Combine(phoenix, "Discord.exe");
+        File.WriteAllText(launcher, "");
+        Shortcut.Write(new ShortcutBackup { Path = desktop, Target = launcher, Arguments = "--processStart Discord.exe", WorkingDirectory = root });
+        Discord.Connect(phoenix, false);
+        Discord.EditDistribution(File.ReadAllText(toml), "", out prev);
+        Check("without Vencord the shortcut opens Phoenix", Same(Shortcut.Read(desktop).Target, target) && !File.Exists(own) && prev == "phoenix");
+        Discord.Connect(phoenix, true);
+        ShortcutBackup back = Shortcut.Read(desktop);
+        Discord.EditDistribution(File.ReadAllText(toml), "", out prev);
+        Check("with Vencord the old shortcut comes back", Same(back.Target, launcher) && back.Arguments == "--processStart Discord.exe" && prev == "app");
+        Check("with Vencord Phoenix has its own shortcuts", Same(Shortcut.Read(own).Target, target) &&
+              File.Exists(Path.Combine(App.ProgramsDir, "Discord Phoenix.lnk")));
+        Discord.Connect(phoenix, true);
+        Check("connecting twice changes nothing", Same(Shortcut.Read(desktop).Target, launcher));
+        Discord.RemovePhoenixShortcuts();
+        Check("own shortcuts removed", !File.Exists(own) && File.Exists(desktop));
+    }
+
+    // Windows may report a temporary path in its long form where we wrote the 8.3 form.
+    private static bool Same(string a, string b) {
+        return string.Equals(new FileInfo(a).FullName, new FileInfo(b).FullName, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string Release(string tag, string url, string digest) {
         return "{\"tag_name\":\"" + tag + "\",\"assets\":[{\"name\":\"other.zip\"},{\"name\":\"PhoenixReadyApp.exe\",\"browser_download_url\":\"" +
                url + "\",\"digest\":" + digest + "}]}";
@@ -199,11 +244,14 @@ internal static class Tests {
         string root = Path.Combine(Path.GetTempPath(), "phoenixready-tests-" + Guid.NewGuid().ToString("N"));
         App.DataDir = Path.Combine(root, "data");
         App.DiscordRoot = Path.Combine(root, "Discord");
-        Directory.CreateDirectory(App.DiscordRoot);
+        App.DesktopDir = Path.Combine(root, "Desktop");
+        App.ProgramsDir = Path.Combine(root, "Programs");
+        foreach (string dir in new[] { App.DiscordRoot, App.DesktopDir, App.ProgramsDir }) Directory.CreateDirectory(dir);
         try {
             Engine();
             PatchAndRestore(App.DiscordRoot);
             Toml();
+            Vencord();
             Updates(root);
             Reports();
         } finally {

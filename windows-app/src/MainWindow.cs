@@ -64,6 +64,7 @@ internal sealed class MainWindow : Form {
     private readonly Label detail = Theme.Label("", 9.75F, false, Theme.Muted);
     private readonly Button primary = Theme.Button("Install", true);
     private readonly Button restore = Theme.Button("Restore original", false);
+    private readonly Button regular = Theme.Button("Open Vencord", false);
     private readonly ProgressBar progress = new ProgressBar { Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 25, Height = 6, Dock = DockStyle.Fill };
     private readonly CheckBox keepPatched, autoUpdate, launch;
     private readonly TextBox log = new TextBox {
@@ -158,6 +159,8 @@ internal sealed class MainWindow : Form {
         FlowLayoutPanel buttons = Row(14);
         buttons.Controls.Add(primary);
         buttons.Controls.Add(restore);
+        regular.Visible = false;
+        buttons.Controls.Add(regular);
         updateButton.Visible = false;
         buttons.Controls.Add(updateButton);
         Add(root, buttons);
@@ -190,6 +193,7 @@ internal sealed class MainWindow : Form {
 
         primary.Click += delegate { OnPrimary(); };
         restore.Click += delegate { OnRestore(); };
+        regular.Click += delegate { Work("Opening regular Discord...", Discord.LaunchRegular, Inspect); };
         updateButton.Click += delegate { ApplyUpdate(); };
         AcceptButton = primary;
         Log.Written += OnLog;
@@ -241,7 +245,7 @@ internal sealed class MainWindow : Form {
     private void SetWorking(bool on) {
         working = on;
         progress.Visible = on;
-        primary.Enabled = updateButton.Enabled = keepPatched.Enabled = autoUpdate.Enabled = !on;
+        primary.Enabled = regular.Enabled = updateButton.Enabled = keepPatched.Enabled = autoUpdate.Enabled = !on;
         restore.Enabled = !on && info != null && info.Status == PatchStatus.Patched;
         UseWaitCursor = on;
     }
@@ -284,18 +288,22 @@ internal sealed class MainWindow : Form {
             info = result;
             SetWorking(false);
             bool installed = Installer.IsSetUp();
+            bool vencord = Discord.HasVencord() || installed && State.Load().Vencord;
+            regular.Visible = vencord && info.Status == PatchStatus.Patched && installed;
             switch (info.Status) {
                 case PatchStatus.NotFound:
                     Show("Phoenix is not on this PC yet", "Get Phoenix asks Discord's own launcher to download it. Discord will close and reopen.", Theme.Muted);
                     primary.Text = "Get Phoenix";
                     break;
                 case PatchStatus.Unpatched:
-                    Show("Ready to install", info.Build + " was found. Discord will close, and the original is kept as a backup.", Theme.Ember);
+                    Show("Ready to install", info.Build + " was found. " + (vencord
+                        ? "Vencord can't run in Phoenix, so it stays in regular Discord and Phoenix gets its own shortcut."
+                        : "Discord will close, and the original is kept as a backup."), Theme.Ember);
                     primary.Text = "Install";
                     break;
                 case PatchStatus.Patched:
-                    Show("Phoenix is patched", info.Build + (installed ? " is ready to use." : " is patched, but " + App.Name + " is not set up to keep it that way."), Theme.Good);
-                    primary.Text = installed ? "Open Discord" : "Finish setup";
+                    Show("Phoenix is patched", info.Build + (installed ? vencord ? " is ready to use. Vencord is still in regular Discord. Opening one closes the other." : " is ready to use." : " is patched, but " + App.Name + " is not set up to keep it that way."), Theme.Good);
+                    primary.Text = installed ? vencord ? "Open Phoenix" : "Open Discord" : "Finish setup";
                     break;
                 default:
                     Show("This Discord build is not supported", info.Message, Theme.Bad);
@@ -310,7 +318,7 @@ internal sealed class MainWindow : Form {
         if (info == null || info.Status == PatchStatus.Unsupported) { Inspect(); return; }
         if (info.Status == PatchStatus.NotFound) { Work("Getting Phoenix...", Installer.GetPhoenix, Inspect); return; }
         if (info.Status == PatchStatus.Patched && Installer.IsSetUp()) {
-            Work("Opening Discord...", () => Discord.Launch(info.Folder), Inspect);
+            Work("Opening Discord...", () => { if (State.Load().Vencord) Discord.Close(); Discord.Launch(info.Folder); }, Inspect);
             return;
         }
         SaveSettings();

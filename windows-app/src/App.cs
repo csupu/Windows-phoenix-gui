@@ -27,6 +27,9 @@ internal static class App {
     internal static string DiscordRoot =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Discord");
 
+    internal static string DesktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    internal static string ProgramsDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+
     internal static string InstalledExe { get { return Path.Combine(DataDir, Name + ".exe"); } }
     internal static string CurrentExe { get { return Assembly.GetExecutingAssembly().Location; } }
 
@@ -84,6 +87,7 @@ internal sealed class State {
     public string UnpatchedSignature { get; set; }
     public string PatchedRvas { get; set; }
     public string PatchedAtUtc { get; set; }
+    public bool Vencord { get; set; }
     public string PreviousDistribution { get; set; }
     public string LastSeenReport { get; set; }
     public List<ShortcutBackup> Shortcuts { get; set; }

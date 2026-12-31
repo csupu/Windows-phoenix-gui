@@ -267,11 +267,74 @@ internal static class Discord {
         Log.Write("Discord launcher set to " + value + ".");
     }
 
+    // ---- Vencord --------------------------------------------------------------------------------------------
+
+    // Vencord only runs in regular (Electron) Discord. It moves the original app.asar to _app.asar, and its own
+    // installer uses the same test. Discord updates drop it until it is repaired, so callers remember the answer.
+    internal static bool HasVencord() {
+        string app = LatestFolder("app");
+        return app != null && File.Exists(Path.Combine(app, "resources", "_app.asar"));
+    }
+
+    // With Vencord, both clients stay usable: the usual shortcuts and launcher keep opening regular Discord, and
+    // Phoenix gets its own. Vencord resets the launcher to regular Discord on every start, so sharing it would fail.
+    internal static void Connect(string folder, bool vencord) {
+        if (vencord) {
+            RestoreShortcuts();
+            SelectRegular();
+            AddPhoenixShortcuts(folder);
+        } else {
+            RemovePhoenixShortcuts();
+            SetDistribution("phoenix");
+            PointShortcutsAt(folder);
+        }
+    }
+
+    internal static void SelectRegular() {
+        string path = Path.Combine(App.DiscordRoot, "launcher_settings.toml"), current;
+        if (!File.Exists(path)) return;
+        EditDistribution(File.ReadAllText(path), "app", out current);
+        if (current == "phoenix") SetDistribution("app");
+    }
+
+    internal static void LaunchRegular() {
+        string launcher = Path.Combine(App.DiscordRoot, Exe);
+        if (!File.Exists(launcher)) throw new PatchException("Regular Discord was not found.");
+        Close(); // Running both clients at once is untested, so only one runs at a time.
+        SelectRegular();
+        Process.Start(new ProcessStartInfo(launcher) { WorkingDirectory = App.DiscordRoot, UseShellExecute = true });
+        Log.Write("Started regular Discord.");
+    }
+
+    private static IEnumerable<string> PhoenixShortcuts() {
+        yield return Path.Combine(App.DesktopDir, "Discord Phoenix.lnk");
+        yield return Path.Combine(App.ProgramsDir, "Discord Phoenix.lnk");
+    }
+
+    internal static void AddPhoenixShortcuts(string folder) {
+        foreach (string path in PhoenixShortcuts()) {
+            try {
+                string icon = Path.Combine(folder, "app.ico");
+                Shortcut.Write(new ShortcutBackup {
+                    Path = path, Target = Path.Combine(folder, Exe), Arguments = "", WorkingDirectory = folder,
+                    Icon = File.Exists(icon) ? icon + ",0" : null
+                });
+                Log.Write("Added shortcut " + path);
+            } catch (Exception e) {
+                Log.Write("Shortcut skipped (" + Path.GetFileName(path) + "): " + e.Message);
+            }
+        }
+    }
+
+    internal static void RemovePhoenixShortcuts() {
+        foreach (string path in PhoenixShortcuts()) if (File.Exists(path)) TryDelete(path);
+    }
+
     // ---- shortcuts ------------------------------------------------------------------------------------------
 
     private static IEnumerable<string> DiscordShortcuts() {
-        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Discord.lnk");
-        yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), @"Discord Inc\Discord.lnk");
+        yield return Path.Combine(App.DesktopDir, "Discord.lnk");
+        yield return Path.Combine(App.ProgramsDir, "Discord Inc", "Discord.lnk");
     }
 
     // Discord's own launcher can put the original program back, so shortcuts open the patched build directly.
