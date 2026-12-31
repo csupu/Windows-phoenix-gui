@@ -18,7 +18,7 @@ internal sealed class Evaluator {
     public bool Patched;
 }
 
-internal static class PatchEngine {
+internal static partial class PatchEngine {
     // Add new identifiers here when a Discord build renames its access experiment.
     private static readonly string[] TargetExperiments = {
         "2026-11-phoenix-app-access",
@@ -210,17 +210,28 @@ internal static class PatchEngine {
     }
 
     private static uint FunctionStart(Image img, Section text, uint refRva) {
+        uint begin, end;
+        if (!TryFunction(img, text, refRva, refRva + 7, out begin, out end) || begin + ReturnTrue.Length > end)
+            throw new PatchException("No patchable function around the reference at RVA 0x" + refRva.ToString("X") + ".");
+        return begin;
+    }
+
+    // Bounds of the function that contains [from, to), following chained unwind records to its real start.
+    private static bool TryFunction(Image img, Section text, uint from, uint to, out uint begin, out uint end) {
+        begin = end = 0;
         byte[] f = img.File;
         int pdata = img.ToOffset(img.ExceptionRva, img.ExceptionSize);
         int lo = 0, hi = (int)(img.ExceptionSize / 12);
         while (lo < hi) {
             int mid = (lo + hi) / 2;
-            if (U32(f, pdata + mid * 12) <= refRva) lo = mid + 1; else hi = mid;
+            if (U32(f, pdata + mid * 12) <= from) lo = mid + 1; else hi = mid;
         }
-        if (lo == 0) throw new PatchException("No function boundary for reference at RVA 0x" + refRva.ToString("X") + ".");
+        if (lo == 0) return false;
         int entry = pdata + (lo - 1) * 12;
-        uint begin = U32(f, entry), end = U32(f, entry + 4), unwind = U32(f, entry + 8);
-        if (refRva + 7 > end) throw new PatchException("Reference at RVA 0x" + refRva.ToString("X") + " is outside any function.");
+        begin = U32(f, entry);
+        end = U32(f, entry + 4);
+        uint unwind = U32(f, entry + 8);
+        if (to > end) return false;
         HashSet<uint> seen = new HashSet<uint>();
         while (seen.Add(unwind)) {
             int info = img.ToOffset(unwind, 4);
@@ -230,9 +241,7 @@ internal static class PatchEngine {
             end = U32(f, chained + 4);
             unwind = U32(f, chained + 8);
         }
-        if (begin < text.Rva || (ulong)end > (ulong)text.Rva + (ulong)text.Size || begin + ReturnTrue.Length > end)
-            throw new PatchException("Function outside the patchable .text range.");
-        return begin;
+        return begin >= text.Rva && (ulong)end <= (ulong)text.Rva + (ulong)text.Size;
     }
 
     internal static List<Evaluator> Scan(byte[] file) {

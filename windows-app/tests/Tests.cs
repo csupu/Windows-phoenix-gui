@@ -69,6 +69,40 @@ internal static class Tests {
         return f;
     }
 
+    private static void Code(byte[] f, uint at, params byte[] bytes) { bytes.CopyTo(f, Off(at)); }
+
+    // LEA rdx, [table]; MOVSXD target, [rdx+index*4]; ADD target, rdx; JMP target
+    private static void Switch(byte[] f, uint at, uint table, int index, int target) {
+        Code(f, at, 0x48, 0x8D, 0x15);
+        Put(f, Off(at) + 3, unchecked((uint)(table - (at + 7))), 4);
+        Code(f, at + 7, 0x48, 0x63, (byte)(4 | (target << 3)), (byte)(0x80 | (index << 3) | 2),
+             0x48, 0x01, (byte)(0xC0 | (2 << 3) | target), 0xFF, (byte)(0xE0 | target));
+    }
+
+    private const uint TitleTable = 0x2A00, Experiments = TitleTable + 6 * 4 + 1 * 4;
+
+    // Adds a settings switch with six panels. Panel 3 is Experiments, 4 and 5 are other hidden panels.
+    private static byte[] WithSettings(bool hideOthers) {
+        byte[] f = Normal();
+        Put(f, 0x98 + 112 + 28, 72, 4);
+        uint[,] functions = { { 0x1400, 0x14C0, 0x2800 }, { 0x1500, 0x1560, 0x2800 } };
+        for (int i = 0; i < 2; i++) for (int j = 0; j < 3; j++) Put(f, Off(0x4030) + i * 12 + j * 4, functions[i, j], 4);
+        string[] titles = { "DESKTOP_EXPERIMENTS", "Build Overrides", "Developer Options" };
+        Switch(f, 0x1400, TitleTable, 0, 1);
+        for (uint i = 0; i < 6; i++) Put(f, Off(TitleTable + i * 4), unchecked(0x1420 + i * 16 - TitleTable), 4);
+        for (uint i = 0; i < 3; i++) {
+            Encoding.ASCII.GetBytes(titles[i]).CopyTo(f, Off(0x2900 + i * 0x20));
+            Lea(f, 0x1450 + i * 16, 0x2900 + i * 0x20);
+        }
+        // mov al, 1; lea ecx, [rdi-2]; cmp ecx, 3; ja default
+        Code(f, 0x1510, 0xB0, 0x01, 0x8D, 0x4F, 0xFE, 0x83, 0xF9, 0x03, 0x77, 0x20);
+        Switch(f, 0x151A, TitleTable + 24, 1, 6);
+        Code(f, 0x1530, 0xC3);                 // visible
+        Code(f, 0x1540, 0x30, 0xC0, 0xC3);     // hidden
+        for (uint i = 0; i < 4; i++) Put(f, Off(TitleTable + 24 + i * 4), unchecked((i == 0 || !hideOthers ? 0x1530u : 0x1540u) - (TitleTable + 24)), 4);
+        return f;
+    }
+
     private static byte[] Normal() { return Fixture("2026-11-phoenix-app-access", "2026-12-phoenix-app-access-desktop"); }
 
     private static bool Same(byte[] a, byte[] b) {
@@ -144,6 +178,45 @@ internal static class Tests {
         Check("folder without Discord.exe ignored", Discord.LatestFolder("phoenix") == dir);
         File.WriteAllBytes(Path.Combine(newer, "Discord.exe"), clean);
         Check("newest version wins numerically", Discord.LatestFolder("phoenix") == newer);
+    }
+
+    private static void ExperimentsPage(string root) {
+        byte[] f = WithSettings(true);
+        ExperimentsEntry e = PatchEngine.FindExperiments(f);
+        Check("finds the Experiments entry", e.FileOffset == Off(Experiments) && !e.Patched);
+        Throws<PatchException>("no settings switch", "settings panels", () => PatchEngine.FindExperiments(Normal()));
+        Throws<PatchException>("nothing hidden to compare with", "Experiments page", () => PatchEngine.FindExperiments(WithSettings(false)));
+
+        string dir = Path.Combine(root, "phoenix-3.0.0"), exe = Path.Combine(dir, "Discord.exe"), orig = exe + ".orig";
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(exe, f);
+        Discord.Patch(dir);
+        byte[] gateOnly = File.ReadAllBytes(exe);
+        Check("off by default", !PatchEngine.FindExperiments(gateOnly).Patched && !State.Load().ExperimentsShown);
+
+        State.Update(s => s.Experiments = true);
+        Check("turned on later", Discord.Patch(dir) == 1 && PatchEngine.FindExperiments(File.ReadAllBytes(exe)).Patched);
+        Check("original still kept", Same(File.ReadAllBytes(orig), f));
+        byte[] both = File.ReadAllBytes(exe);
+        int outside = 0;
+        for (int i = 0; i < both.Length; i++) if (both[i] != gateOnly[i] && (i < e.FileOffset || i >= e.FileOffset + 4)) outside++;
+        Check("only that entry changes", outside == 0);
+        Check("on twice is a no-op", Discord.Patch(dir) == 0);
+
+        State.Update(s => s.Experiments = false);
+        Check("turned off again", Discord.Patch(dir) == 1 && Same(File.ReadAllBytes(exe), gateOnly));
+        State.Update(s => s.Experiments = true);
+        Discord.Patch(dir);
+        Discord.Unpatch(dir);
+        Check("restore with Experiments is byte-identical", Same(File.ReadAllBytes(exe), f));
+        Discord.Patch(dir);
+        Check("both in one install", Same(File.ReadAllBytes(exe), both) && Same(File.ReadAllBytes(orig), f));
+
+        File.WriteAllBytes(exe, Normal());
+        File.Delete(orig);
+        Check("a build without the page still installs", Discord.Patch(dir) == 2 && !State.Load().ExperimentsShown);
+        State.Update(s => s.Experiments = false);
+        Directory.Delete(dir, true);
     }
 
     private static void Toml() {
@@ -250,6 +323,7 @@ internal static class Tests {
         try {
             Engine();
             PatchAndRestore(App.DiscordRoot);
+            ExperimentsPage(App.DiscordRoot);
             Toml();
             Vencord();
             Updates(root);

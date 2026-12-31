@@ -84,6 +84,18 @@ internal static class Discord {
         List<Evaluator> evaluators = PatchEngine.Scan(image);
         bool clean = evaluators.TrueForAll(e => !e.Patched);
         int count = PatchEngine.Apply(image, evaluators);
+        ExperimentsEntry page = Experiments(image);
+        bool show = State.Load().Experiments;
+        if (page == null && show) Log.Write("The Experiments page is not available in this Phoenix build. The rest still works.");
+        if (page != null && page.Patched) clean = false;
+        if (page != null && page.Patched != show) {
+            byte[] bytes = show ? page.Visible : OriginalBytes(orig, image, evaluators, page);
+            if (bytes != null) {
+                Array.Copy(bytes, 0, image, page.FileOffset, bytes.Length);
+                page.Patched = show;
+                count++;
+            }
+        }
         if (count == 0) {
             Log.Write("Already patched.");
         } else {
@@ -102,9 +114,10 @@ internal static class Discord {
             } finally {
                 TryDelete(next);
             }
-            Log.Write("Patched " + count + " function(s) and verified the result.");
+            Log.Write("Made " + count + " change(s) and verified the result.");
             Log.Write(clean ? "Original kept as " + Path.GetFileName(orig) + "."
-                            : "Discord was partly patched by another tool, so no clean backup was made.");
+                      : File.Exists(orig) ? "The original from the first install is still kept."
+                            : "Discord was already patched by another tool, so there is no clean backup.");
         }
         List<string> rvas = new List<string>();
         foreach (Evaluator e in evaluators) rvas.Add("0x" + e.Rva.ToString("X"));
@@ -112,6 +125,7 @@ internal static class Discord {
         State.Update(s => {
             s.PatchedSignature = signature;
             s.FailedSignature = null;
+            s.ExperimentsShown = page != null && page.Patched;
             s.PatchedRvas = string.Join(",", rvas.ToArray());
             s.PatchedAtUtc = DateTime.UtcNow.ToString("o");
         });
@@ -141,6 +155,24 @@ internal static class Discord {
         CleanUp(folder);
     }
 
+    private static ExperimentsEntry Experiments(byte[] image) {
+        try { return PatchEngine.FindExperiments(image); }
+        catch (PatchException e) { Log.Write("  " + e.Message); return null; }
+    }
+
+    // What the backup holds where the Experiments page was switched on, or null without a matching backup.
+    private static byte[] OriginalBytes(string orig, byte[] image, List<Evaluator> evaluators, ExperimentsEntry page) {
+        if (!File.Exists(orig) || !IsBackupOf(orig, image, evaluators)) {
+            Log.Write("The Experiments page stays on, because there is no matching original to copy from.");
+            return null;
+        }
+        using (FileStream s = File.OpenRead(orig)) {
+            byte[] bytes = new byte[page.Visible.Length];
+            s.Position = page.FileOffset;
+            return s.Read(bytes, 0, bytes.Length) == bytes.Length ? bytes : null;
+        }
+    }
+
     // True when the two files differ only inside the patched bytes, and the backup itself is unpatched.
     private static bool IsBackupOf(string orig, byte[] image, List<Evaluator> evaluators) {
         byte[] backup = File.ReadAllBytes(orig);
@@ -153,6 +185,8 @@ internal static class Discord {
             }
             if (same) return false;
         }
+        ExperimentsEntry page = Experiments(image);
+        if (page != null) Array.Copy(image, page.FileOffset, backup, page.FileOffset, page.Visible.Length);
         for (int i = 0; i < image.Length; i++) if (backup[i] != image[i]) return false;
         return true;
     }

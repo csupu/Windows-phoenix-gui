@@ -66,13 +66,13 @@ internal sealed class MainWindow : Form {
     private readonly Button restore = Theme.Button("Restore original", false);
     private readonly Button regular = Theme.Button("Open Vencord", false);
     private readonly ProgressBar progress = new ProgressBar { Style = ProgressBarStyle.Marquee, MarqueeAnimationSpeed = 25, Height = 6, Dock = DockStyle.Fill };
-    private readonly CheckBox keepPatched, autoUpdate, launch;
+    private readonly CheckBox keepPatched, autoUpdate, experiments, launch;
     private readonly TextBox log = new TextBox {
         Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BackColor = Theme.Card,
         ForeColor = Theme.Muted, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9F), TabStop = false,
         AccessibleName = "Activity"
     };
-    private const int SmallHeight = 345, LogHeight = 200;
+    private const int SmallHeight = 372, LogHeight = 200;
     private readonly Panel logBox = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Card, Padding = new Padding(12, 10, 6, 10), Margin = new Padding(0, 10, 0, 12), Visible = false };
     private readonly LinkLabel logLink;
     private readonly Button updateButton = Theme.Button("Restart to update", false);
@@ -131,13 +131,15 @@ internal sealed class MainWindow : Form {
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
         ClientSize = new Size(580, SmallHeight);
-        MinimumSize = new Size(520, 380);
+        MinimumSize = new Size(520, 407);
         StartPosition = FormStartPosition.CenterScreen;
 
         keepPatched = Option("Patch again automatically when Discord updates", state.KeepPatched);
         autoUpdate = Option("Update " + App.Name + " automatically", state.AutoUpdate);
+        experiments = Option("Show Discord's hidden Experiments in Phoenix (can break it, account risk)", state.Experiments);
         launch = Option("Open Discord when finished", true);
         keepPatched.CheckedChanged += delegate { SaveSettings(); };
+        experiments.CheckedChanged += delegate { NamePrimary(); };
         autoUpdate.CheckedChanged += delegate { SaveSettings(); };
 
         TableLayoutPanel root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(26, 22, 26, 16) };
@@ -169,6 +171,7 @@ internal sealed class MainWindow : Form {
 
         Add(root, keepPatched);
         Add(root, autoUpdate);
+        Add(root, experiments);
         Add(root, launch);
 
         logBox.Controls.Add(log);
@@ -245,7 +248,7 @@ internal sealed class MainWindow : Form {
     private void SetWorking(bool on) {
         working = on;
         progress.Visible = on;
-        primary.Enabled = regular.Enabled = updateButton.Enabled = keepPatched.Enabled = autoUpdate.Enabled = !on;
+        primary.Enabled = regular.Enabled = updateButton.Enabled = keepPatched.Enabled = autoUpdate.Enabled = experiments.Enabled = !on;
         restore.Enabled = !on && info != null && info.Status == PatchStatus.Patched;
         UseWaitCursor = on;
     }
@@ -303,7 +306,7 @@ internal sealed class MainWindow : Form {
                     break;
                 case PatchStatus.Patched:
                     Show("Phoenix is patched", info.Build + (installed ? vencord ? " is ready to use. Vencord is still in regular Discord. Opening one closes the other." : " is ready to use." : " is patched, but " + App.Name + " is not set up to keep it that way."), Theme.Good);
-                    primary.Text = installed ? vencord ? "Open Phoenix" : "Open Discord" : "Finish setup";
+                    NamePrimary();
                     break;
                 default:
                     Show("This Discord build is not supported", info.Message, Theme.Bad);
@@ -313,15 +316,27 @@ internal sealed class MainWindow : Form {
         });
     }
 
+    // A changed Experiments choice needs a new patch, so the button says so instead of closing Discord right away.
+    private bool ExperimentsChanged() {
+        return info != null && info.Status == PatchStatus.Patched && Installer.IsSetUp() && experiments.Checked != State.Load().Experiments;
+    }
+
+    private void NamePrimary() {
+        if (info == null || info.Status != PatchStatus.Patched) return;
+        primary.Text = !Installer.IsSetUp() ? "Finish setup" : ExperimentsChanged() ? "Apply change" : State.Load().Vencord ? "Open Phoenix" : "Open Discord";
+    }
+
     private void OnPrimary() {
         bool start = launch.Checked;
         if (info == null || info.Status == PatchStatus.Unsupported) { Inspect(); return; }
         if (info.Status == PatchStatus.NotFound) { Work("Getting Phoenix...", Installer.GetPhoenix, Inspect); return; }
-        if (info.Status == PatchStatus.Patched && Installer.IsSetUp()) {
+        if (info.Status == PatchStatus.Patched && Installer.IsSetUp() && !ExperimentsChanged()) {
             Work("Opening Discord...", () => { if (State.Load().Vencord) Discord.Close(); Discord.Launch(info.Folder); }, Inspect);
             return;
         }
         SaveSettings();
+        bool show = experiments.Checked;
+        State.Update(s => s.Experiments = show);
         Work("Installing...", () => Installer.Install(null, start), Inspect);
     }
 

@@ -4,6 +4,7 @@
 
 - Added `PhoenixReadyApp.exe` (source in `windows-app/`), a Windows installer window with a self-updater, automatic re-patching after Discord updates, and problem reports. The existing tools are unchanged.
 - The app keeps Vencord working in regular Discord and gives Phoenix its own shortcuts.
+- Optional: show the hidden Experiments page in Phoenix.
 
 ## v1.2.0
 

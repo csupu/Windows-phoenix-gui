@@ -87,6 +87,8 @@ internal sealed class State {
     public string UnpatchedSignature { get; set; }
     public string PatchedRvas { get; set; }
     public string PatchedAtUtc { get; set; }
+    public bool Experiments { get; set; }
+    public bool ExperimentsShown { get; set; }
     public bool Vencord { get; set; }
     public string PreviousDistribution { get; set; }
     public string LastSeenReport { get; set; }
